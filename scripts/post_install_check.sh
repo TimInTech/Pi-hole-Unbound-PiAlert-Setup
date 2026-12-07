@@ -295,7 +295,8 @@ check_pihole() {
 
   if command -v pihole &>/dev/null; then
     local version
-    version=$(pihole -v 2>/dev/null | grep -E "^(Pi-hole|Core) version is" | head -n1 | awk '{print $NF}' || printf "unknown")
+    version=$(pihole -v 2>/dev/null | awk '/^(Pi-hole|Core) version is/ { for (i = 1; i <= NF; i++) if ($i ~ /^v[0-9]+\.[0-9]+(\.[0-9]+)?$/) { print $i; exit } }' || true)
+    version=${version:-unknown}
     info "Pi-hole version: $version"
     if [[ "$version" =~ v([0-9]+)\. ]]; then
       local major="${BASH_REMATCH[1]}"

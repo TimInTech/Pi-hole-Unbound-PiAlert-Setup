@@ -8,8 +8,8 @@ os.environ["SUITE_API_KEY"] = "test-key"
 os.environ["SUITE_PORT"] = "8090"
 os.environ["SUITE_HOST"] = "127.0.0.1"
 
-from start_suite import app
 import start_suite
+from start_suite import app
 
 client = TestClient(app, base_url="https://pi.hole:8443")
 HEADERS = {"X-API-Key": "test-key"}
@@ -33,9 +33,9 @@ def test_missing_dns_log_is_unavailable_not_zero(monkeypatch):
 
 def test_dns_log_skips_oversized_lines_and_parses_queries(monkeypatch):
     lines = ['x' * 100000 + ' query[A] attack.example from 10.0.0.1',
-             'Jan  1 12:00:00 dnsmasq[1234]: query[A] example.com from 192.168.1.2\n']
+             'Jan  1 12:00:00 dnsmasq[1234]: query[A] example.com from 10.23.42.2\n']
     monkeypatch.setattr(start_suite, '_read_lines', lambda *args: lines)
-    assert start_suite._parse_pihole_log(5) == [{'timestamp': 'Jan 1 12:00:00', 'client': '192.168.1.2', 'query': 'example.com', 'action': 'query'}]
+    assert start_suite._parse_pihole_log(5) == [{'timestamp': 'Jan 1 12:00:00', 'client': '10.23.42.2', 'query': 'example.com', 'action': 'query'}]
 
 def test_read_lines_uses_bounded_iteration(tmp_path, monkeypatch):
     import builtins

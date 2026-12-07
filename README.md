@@ -32,18 +32,9 @@ Client → Pi-hole (port 53) → Unbound (port 5335) → Internet
 
 Pi-hole handles ad/tracker blocking; Unbound handles recursive DNS resolution with full DNSSEC validation — no third-party DNS resolver required.
 
-## Project Status and Latest Update
+## Project status
 
-**Documentation last checked:** 2026-10-28
-
-**Latest project update:** 2026-10-28 — [PR #37](https://github.com/TimInTech/Pi-hole-Unbound-PiAlert-Setup/pull/37) fixes upstream detection under systemd hardening. The README refresh and stale-artifact cleanup are in [PR #35](https://github.com/TimInTech/Pi-hole-Unbound-PiAlert-Setup/pull/35); the dashboard and maintenance updates are in [PR #32](https://github.com/TimInTech/Pi-hole-Unbound-PiAlert-Setup/pull/32), [PR #33](https://github.com/TimInTech/Pi-hole-Unbound-PiAlert-Setup/pull/33), and [PR #34](https://github.com/TimInTech/Pi-hole-Unbound-PiAlert-Setup/pull/34).
-
-- Integrated the read-only DNS dashboard with the authenticated maintenance panel.
-- Hardened upgrades, bounded DNS-log parsing, kept the API key out of persistent browser storage, and enabled least-privilege log access.
-- Restricted the test workflow token to read-only repository contents.
-- Rechecked production DNS and DNSSEC behavior, both web interfaces, and authenticated API routes.
-
-NetAlertX is optional. It was not configured on the production system last checked, so `/devices` reports HTTP 503 rather than inventing an empty device list. Pi-hole and Unbound monitoring and DNS are independent of this optional feature. See [CHANGELOG.md](CHANGELOG.md) for the change history.
+**Documentation checked:** 2026-12-07. The host installer targets a fresh Debian-based Raspberry Pi. Pi-hole v6 and Unbound were checked on a Raspberry Pi on this date; NetAlertX was not installed there. `/devices` therefore returns HTTP 503 until a device integration is configured. See [CHANGELOG.md](CHANGELOG.md) for prior changes.
 
 ---
 
@@ -56,9 +47,9 @@ chmod +x install.sh
 sudo ./install.sh
 ```
 
-> Clone as a **normal user** (`pi`), not root. The installer requires `sudo ./install.sh`.
+> Clone as a **normal user** with sudo, not root. Run the full installer only on a fresh host: it changes DNS, resolver, packages and services. Back up the host first.
 
-For an existing suite with the maintenance interface, `sudo ./install.sh --upgrade-only` updates the suite and web files without changing DNS configuration or the Python environment. See [docs/MAINTENANCE_WEB.md](docs/MAINTENANCE_WEB.md) for prerequisites and rollback.
+For an existing suite **with the maintenance interface already installed**, `sudo ./install.sh --upgrade-only` updates the suite and web files without changing DNS configuration or the Python environment. The full installer refuses an existing installation. This upgrade mode does not add the maintenance interface to a host that lacks it. See [docs/MAINTENANCE_WEB.md](docs/MAINTENANCE_WEB.md) for prerequisites and rollback.
 
 ---
 
@@ -250,16 +241,18 @@ Backups are stored in `/home/pi/pihole-rescue-backups/` and include:
 `start_suite.py` is an **optional** FastAPI server providing a JSON API for monitoring.
 It also hosts a modern, responsive, read-only web **Dashboard** for monitoring your DNS stack.
 
-- **Dashboard Access**: On a configured host, open `https://<pihole-host>:8443/dashboard/` through Caddy. For local development, use `http://127.0.0.1:8090/dashboard/`.
+- **Dashboard Access**: If the optional maintenance web panel is installed, open `https://<pihole-host>:8443/dashboard/` through Caddy. Otherwise use a local browser or an SSH tunnel to `http://127.0.0.1:8090/dashboard/`.
 - **Maintenance Panel**: The root path `https://<pihole-host>:8443/` serves the separate maintenance panel when enabled.
 - **Remote Access**: The API binds to `127.0.0.1:8090`. Do not expose that port directly; use the configured Caddy LAN endpoint or an SSH tunnel.
 - **Authentication**: Dashboard login and API endpoints require the `SUITE_API_KEY`.
 - The dashboard holds the key in page memory only. Reloading the page requires signing in again.
 
 ```bash
-# Setup
+# Setup (local development only)
 cp .env.example .env
-nano .env   # set SUITE_API_KEY
+python3 -c "import secrets; print(secrets.token_hex(32))"  # paste into SUITE_API_KEY in .env
+nano .env
+chmod 600 .env
 
 # Install deps
 python3 -m venv .venv && source .venv/bin/activate

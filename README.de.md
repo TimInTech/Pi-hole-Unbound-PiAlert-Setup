@@ -30,18 +30,9 @@ Client → Pi-hole (Port 53) → Unbound (Port 5335) → Internet
 
 Pi-hole blockiert Werbung und Tracker. Unbound löst DNS-Anfragen rekursiv auf — ohne externen DNS-Resolver, mit vollständiger DNSSEC-Validierung.
 
-## Projektstatus und letzte Aktualisierung
+## Projektstatus
 
-**Dokumentation zuletzt geprüft:** 2026-10-28
-
-**Letztes Projektupdate:** 2026-10-28 — [PR #37](https://github.com/TimInTech/Pi-hole-Unbound-PiAlert-Setup/pull/37) behebt die Upstream-Erkennung unter dem Systemd-Hardening. Die README-Aktualisierung und Bereinigung veralteter Artefakte stehen in [PR #35](https://github.com/TimInTech/Pi-hole-Unbound-PiAlert-Setup/pull/35); Dashboard und Wartungsoberfläche sind in [PR #32](https://github.com/TimInTech/Pi-hole-Unbound-PiAlert-Setup/pull/32), [PR #33](https://github.com/TimInTech/Pi-hole-Unbound-PiAlert-Setup/pull/33) und [PR #34](https://github.com/TimInTech/Pi-hole-Unbound-PiAlert-Setup/pull/34) dokumentiert.
-
-- Das lesende DNS-Dashboard wurde mit der authentifizierten Wartungsoberfläche integriert.
-- Updates wurden abgesichert, DNS-Logzeilen begrenzt, der API-Key aus dauerhaftem Browser-Speicher entfernt und der Logzugriff auf eine Leseberechtigung beschränkt.
-- Der Test-Workflow verwendet nur noch schreibgeschützte Repository-Berechtigungen.
-- DNS-/DNSSEC-Verhalten, beide Weboberflächen und authentifizierte API-Routen wurden produktiv geprüft.
-
-NetAlertX ist optional. Bei der letzten Produktionsprüfung war es nicht eingerichtet; `/devices` meldet daher HTTP 503, statt eine leere Geräteliste vorzutäuschen. Pi-hole-/Unbound-Monitoring und DNS funktionieren unabhängig davon. Die Änderungshistorie steht in [CHANGELOG.md](CHANGELOG.md).
+**Dokumentation geprüft:** 2026-12-07. Der Host-Installer ist für einen frisch eingerichteten Raspberry Pi mit Debian gedacht. Pi-hole v6 und Unbound wurden an diesem Tag auf einem Raspberry Pi geprüft; NetAlertX war dort nicht installiert. `/devices` antwortet daher mit HTTP 503, bis eine Geräteintegration eingerichtet ist. Frühere Änderungen stehen in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -54,9 +45,9 @@ chmod +x install.sh
 sudo ./install.sh
 ```
 
-> Als **normaler Nutzer** klonen (z.B. `pi`), nicht als root. Der Installer wird via `sudo ./install.sh` ausgeführt.
+> Als **normaler Nutzer** mit sudo klonen, nicht als root. Den vollständigen Installer nur auf einem frischen Host starten: Er ändert DNS, Resolver, Pakete und Dienste. Vorher ein Backup anlegen.
 
-Für eine bereits laufende Suite mit Wartungsoberfläche aktualisiert `sudo ./install.sh --upgrade-only` ausschließlich Suite- und Webdateien. DNS-Konfiguration und Python-Environment bleiben erhalten; Voraussetzungen und Rollback stehen in [docs/MAINTENANCE_WEB.md](docs/MAINTENANCE_WEB.md).
+Für eine bestehende Suite **mit bereits installierter Wartungsoberfläche** aktualisiert `sudo ./install.sh --upgrade-only` Suite- und Webdateien. DNS-Konfiguration und Python-Environment bleiben erhalten. Der vollständige Installer verweigert bestehende Installationen; der Upgrade-Modus installiert keine bisher fehlende Wartungsoberfläche. Weitere Voraussetzungen und Rollback stehen in [docs/MAINTENANCE_WEB.md](docs/MAINTENANCE_WEB.md).
 
 ---
 
@@ -248,16 +239,18 @@ Backups werden in `/home/pi/pihole-rescue-backups/` gespeichert und enthalten:
 `start_suite.py` ist eine **optionale** FastAPI-Anwendung für Monitoring.
 Es enthält auch ein modernes, responsives **Dashboard** zur Überwachung Ihres DNS-Stacks.
 
-- **Dashboard-Zugriff**: Auf einem eingerichteten Host über Caddy unter `https://<pihole-host>:8443/dashboard/`. Lokal für die Entwicklung unter `http://127.0.0.1:8090/dashboard/`.
+- **Dashboard-Zugriff**: Wenn die optionale Wartungsoberfläche installiert ist, über Caddy unter `https://<pihole-host>:8443/dashboard/`. Sonst lokal oder per SSH-Tunnel unter `http://127.0.0.1:8090/dashboard/`.
 - **Wartungsoberfläche**: Der Root-Pfad `https://<pihole-host>:8443/` zeigt die separate Wartungsoberfläche, wenn sie aktiviert ist.
 - **Fernzugriff**: Die API bindet an `127.0.0.1:8090`. Diesen Port nicht direkt freigeben; Caddy-LAN-Zugriff oder SSH-Tunnel verwenden.
 - **Authentifizierung**: Für das Dashboard-Login und die API-Endpunkte ist der `SUITE_API_KEY` erforderlich.
 - Der Schlüssel bleibt nur im Speicher der Browserseite. Nach einem Neuladen ist eine erneute Anmeldung nötig.
 
 ```bash
-# Konfiguration
+# Konfiguration (nur lokale Entwicklung)
 cp .env.example .env
-nano .env   # SUITE_API_KEY setzen
+python3 -c "import secrets; print(secrets.token_hex(32))"  # in .env als SUITE_API_KEY eintragen
+nano .env
+chmod 600 .env
 
 # Abhängigkeiten
 python3 -m venv .venv && source .venv/bin/activate
